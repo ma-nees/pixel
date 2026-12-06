@@ -35,11 +35,41 @@ export type ProductQuestion = {
   answeredBy?: string;
 };
 
+export type SavedAddress = {
+  id: number;
+  label: string;
+  name: string;
+  phone: string;
+  address: string;
+  province?: string;
+  municipality?: string;
+  district?: string;
+  tole?: string;
+  street?: string;
+  latitude?: number;
+  longitude?: number;
+};
+
 const initialProfile: DemoProfile = {
   name: "Abishek Stha",
   email: "abishek.stha@example.com",
   phone: "9841234567",
 };
+
+const initialAddresses: SavedAddress[] = [
+  {
+    id: 1,
+    label: "Home",
+    name: "Abishek Stha",
+    phone: "9841234567",
+    address: "House 24, Lazimpat Road, Kathmandu",
+    province: "Bagmati Province",
+    municipality: "Kathmandu Metropolitan City",
+    district: "Kathmandu",
+    tole: "Lazimpat",
+    street: "House 24, Lazimpat Road",
+  },
+];
 
 type Store = {
   products: Product[];
@@ -57,6 +87,8 @@ type Store = {
   setPages: Dispatch<SetStateAction<CmsPage[]>>;
   profile: DemoProfile;
   setProfile: Dispatch<SetStateAction<DemoProfile>>;
+  addresses: SavedAddress[];
+  setAddresses: Dispatch<SetStateAction<SavedAddress[]>>;
   productQuestions: ProductQuestion[];
   setProductQuestions: Dispatch<SetStateAction<ProductQuestion[]>>;
   location: string;
@@ -65,6 +97,8 @@ type Store = {
   setRole: (v: string) => void;
   points: number;
   setPoints: Dispatch<SetStateAction<number>>;
+  isLoggedIn: boolean;
+  setIsLoggedIn: Dispatch<SetStateAction<boolean>>;
 };
 
 const Context = createContext<Store | null>(null);
@@ -77,10 +111,12 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   const [heroSlides, setHeroSlides] = useState<HeroSlide[]>(initialHeroSlides);
   const [pages, setPages] = useState<CmsPage[]>(initialPages);
   const [profile, setProfile] = useState<DemoProfile>(initialProfile);
+  const [addresses, setAddresses] = useState<SavedAddress[]>(initialAddresses);
   const [productQuestions, setProductQuestions] = useState<ProductQuestion[]>([]);
   const [location, setLocation] = useState("Kathmandu");
   const [role, setRole] = useState("Customer");
   const [points, setPoints] = useState(1250);
+  const [isLoggedIn, setIsLoggedIn] = useState(true);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -95,9 +131,11 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         if (Array.isArray(v.heroSlides) && v.heroSlides.length > 0) setHeroSlides(v.heroSlides);
         if (Array.isArray(v.pages)) setPages(v.pages);
         if (v.profile && typeof v.profile.name === "string") setProfile(v.profile);
+        if (Array.isArray(v.addresses) && v.addresses.length > 0) setAddresses(v.addresses);
         if (Array.isArray(v.productQuestions)) setProductQuestions(v.productQuestions);
         if (v.location) setLocation(v.location);
         if (typeof v.points === "number") setPoints(v.points);
+        if (typeof v.isLoggedIn === "boolean") setIsLoggedIn(v.isLoggedIn);
       }
     } catch {
       /* Invalid saved demo state is safely replaced. */
@@ -118,9 +156,11 @@ export function DemoProvider({ children }: { children: ReactNode }) {
             heroSlides,
             pages,
             profile,
+            addresses,
             productQuestions,
             location,
             points,
+            isLoggedIn,
           }),
         );
       } catch {
@@ -136,9 +176,11 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     heroSlides,
     pages,
     profile,
+    addresses,
     productQuestions,
     location,
     points,
+    isLoggedIn,
   ]);
 
   const add = (id: string, amount = 1) => {
@@ -169,6 +211,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         setPages,
         profile,
         setProfile,
+        addresses,
+        setAddresses,
         productQuestions,
         setProductQuestions,
         location,
@@ -177,6 +221,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         setRole,
         points,
         setPoints,
+        isLoggedIn,
+        setIsLoggedIn,
       }}
     >
       {children}

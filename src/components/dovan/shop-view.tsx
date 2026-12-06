@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,6 +10,7 @@ import {
   shopHref,
   type ShopSearch,
 } from "@/components/dovan/shared";
+import { SortDropdown } from "@/components/dovan/sort-dropdown";
 import { useDemo } from "@/lib/dovan/store";
 import { categories, money } from "@/lib/dovan/catalog";
 
@@ -37,30 +38,38 @@ export function ShopView() {
   const [page, setPage] = useState(1);
   const sort = params.sort ?? "featured";
 
-  const filtered = products
-    .filter(
-      (p) =>
-        p.status === "Approved" &&
-        (!params.category || p.category === params.category) &&
-        (!params.q || p.name.toLowerCase().includes(params.q.toLowerCase())) &&
-        p.price <= maxPrice &&
-        (!available || p.stock > 0) &&
-        (!rated || p.rating >= 4.8) &&
-        (!params.deals || p.original > p.price),
-    )
-    .sort((a, b) =>
-      sort === "low"
-        ? a.price - b.price
-        : sort === "high"
-          ? b.price - a.price
-          : sort === "rating"
-            ? b.rating - a.rating
-            : sort === "new"
-              ? b.id.localeCompare(a.id)
-              : 0,
-    );
+  const filtered = useMemo(
+    () =>
+      products
+        .filter(
+          (p) =>
+            p.status === "Approved" &&
+            (!params.category || p.category === params.category) &&
+            (!params.q || p.name.toLowerCase().includes(params.q.toLowerCase())) &&
+            p.price <= maxPrice &&
+            (!available || p.stock > 0) &&
+            (!rated || p.rating >= 4.8) &&
+            (!params.deals || p.original > p.price),
+        )
+        .sort((a, b) =>
+          sort === "low"
+            ? a.price - b.price
+            : sort === "high"
+              ? b.price - a.price
+              : sort === "rating"
+                ? b.rating - a.rating
+                : sort === "new"
+                  ? b.id.localeCompare(a.id)
+                  : 0,
+        ),
+    [products, params.category, params.q, params.deals, maxPrice, available, rated, sort],
+  );
 
-  const pageProducts = filtered.slice((page - 1) * 8, page * 8);
+  const pageProducts = useMemo(
+    () => filtered.slice((page - 1) * 8, page * 8),
+    [filtered, page],
+  );
+
   const update = (values: ShopSearch) => {
     setPage(1);
     router.push(shopHref(values));
@@ -174,21 +183,13 @@ export function ShopView() {
               <SlidersHorizontal />
               Filters
             </Button>
-            <select
-              aria-label="Sort products"
-              className="max-w-44 text-xs"
+            <SortDropdown
               value={sort}
-              onChange={(e) => update({ ...params, sort: e.target.value })}
-            >
-              <option value="featured">Sort: Featured</option>
-              <option value="low">Price: Low to high</option>
-              <option value="high">Price: High to low</option>
-              <option value="rating">Top rated</option>
-              <option value="new">Newest arrivals</option>
-            </select>
+              onChange={(nextSort) => update({ ...params, sort: nextSort })}
+            />
           </div>
           {pageProducts.length ? (
-            <ProductGrid products={pageProducts} />
+            <ProductGrid products={pageProducts} animateLayout />
           ) : (
             <Empty
               title="No fresh finds here yet"

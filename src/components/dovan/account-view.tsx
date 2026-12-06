@@ -1,47 +1,44 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   UserRound,
   MapPin,
   ShoppingBag,
   Heart,
   Bell,
-  Gift,
-  UsersRound,
   LifeBuoy,
   Settings,
   Plus,
   ArrowLeft,
   ArrowRight,
-  Copy,
   Check,
   Download,
   Eye,
   EyeOff,
   Lock,
+  MessageCircle,
   Pencil,
   RotateCcw,
   Trash2,
-  Ticket,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { AnimatePresence } from "framer-motion";
 import { ProductGrid, Empty, Modal, Status } from "@/components/dovan/shared";
+import { AddressModal } from "@/components/dovan/address-modal";
+import { LiveChatPanel, type ChatAttachment, type ChatMessage } from "@/components/dovan/live-chat-drawer";
 import { productImages } from "@/components/dovan/images";
-import { useDemo } from "@/lib/dovan/store";
+import { useDemo, type SavedAddress } from "@/lib/dovan/store";
 import { money, type DemoOrder } from "@/lib/dovan/catalog";
 
 export const accountPages = [
   ["profile", "My profile", UserRound],
+  ["favorites", "Favorites", Heart],
   ["addresses", "Saved addresses", MapPin],
   ["orders", "My orders", ShoppingBag],
-  ["favorites", "Favorites", Heart],
   ["notifications", "Notifications", Bell],
-  ["rewards", "Dovan rewards", Gift],
-  ["rewards-shop", "Rewards shop", Ticket],
-  ["referrals", "Refer a friend", UsersRound],
   ["support", "Help & support", LifeBuoy],
   ["settings", "Settings", Settings],
 ] as const;
@@ -51,10 +48,10 @@ export function AccountView({ section }: { section: string }) {
     products,
     favorites,
     orders,
-    points,
-    setPoints,
     profile,
     setProfile,
+    addresses,
+    setAddresses,
     location,
     setLocation,
     add,
@@ -75,16 +72,8 @@ export function AccountView({ section }: { section: string }) {
       .slice(0, 2)
       .map((part) => part[0]?.toUpperCase() ?? "")
       .join("") || "DV";
-  const [addresses, setAddresses] = useState([
-    {
-      id: 1,
-      label: "Home",
-      name: "Abishek Stha",
-      address: "House 24, Lazimpat Road, Kathmandu",
-      phone: "9841234567",
-    },
-  ]);
-  const [addressModal, setAddressModal] = useState(false);
+  const [addressModalOpen, setAddressModalOpen] = useState(false);
+  const [editingAddress, setEditingAddress] = useState<SavedAddress | null>(null);
   const [order, setOrder] = useState<DemoOrder | null>(null);
   const [tab, setTab] = useState("All orders");
   const [notifications, setNotifications] = useState([
@@ -118,14 +107,83 @@ export function AccountView({ section }: { section: string }) {
   ]);
   const [ticketModal, setTicketModal] = useState(false);
   const [ticketDetail, setTicketDetail] = useState<(typeof tickets)[number] | null>(null);
-  const [redeemed, setRedeemed] = useState<string[]>([]);
+  const [liveChatOpen, setLiveChatOpen] = useState(false);
+  const [chatTyping, setChatTyping] = useState(false);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() => [
+    {
+      id: 1,
+      sender: "support",
+      text: "Hi! Welcome to our store. How can we help you today?",
+      time: "Just now",
+    },
+  ]);
+  const chatTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (chatTimerRef.current) window.clearTimeout(chatTimerRef.current);
+    };
+  }, []);
+
+  const sendChatMessage = (rawText: string, images?: ChatAttachment[]) => {
+    const text = rawText.trim();
+    if (!text && (!images || images.length === 0)) return;
+    const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const userMsg: ChatMessage = {
+      id: Date.now(),
+      sender: "user",
+      text,
+      time: now,
+      ...(images && images.length > 0 ? { images } : {}),
+    };
+    setChatMessages((prev) => [...prev, userMsg]);
+    setChatTyping(true);
+
+    const lower = text.toLowerCase();
+    const latestOrder = orders[0];
+    let reply =
+      "Thanks for reaching out in this demo preview! You can also open a support ticket anytime for follow-up.";
+    if (images && images.length > 0 && !text) {
+      reply =
+        "Thanks for sharing the photo! Tell us a little more about what happened or include your order ID so we can help.";
+    } else if (lower.includes("order") || lower.includes("track")) {
+      reply = latestOrder
+        ? `Your latest demo order ${latestOrder.id} (${latestOrder.status}) is scheduled for ${latestOrder.address}. You can view full details in My orders.`
+        : "You don't have any active orders yet. Once you place an order, you can track it under My orders.";
+    } else if (lower.includes("address") || lower.includes("delivery")) {
+      reply =
+        "You can update or add a GPS-verified delivery address under Saved addresses.";
+    } else if (lower.includes("refund") || lower.includes("missing") || lower.includes("item")) {
+      reply =
+        "We're sorry for any inconvenience. Please open a support ticket with your order ID so we can help.";
+    } else if (images && images.length > 0) {
+      reply =
+        "We've received your message and attached image in this demo preview. Feel free to open a support ticket if you'd like to attach it to a case.";
+    }
+
+    if (chatTimerRef.current) window.clearTimeout(chatTimerRef.current);
+    chatTimerRef.current = window.setTimeout(() => {
+      setChatMessages((prev) => [
+        ...prev,
+        {
+          id: Date.now() + 1,
+          sender: "support",
+          text: reply,
+          time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        },
+      ]);
+      setChatTyping(false);
+    }, 500);
+  };
   const [preference, setPreference] = useState({ email: true, sms: false, offers: true });
 
   return (
     <main className="container-dovan">
-      <div className="account-layout">
+      <div className={`support-split-shell ${liveChatOpen ? "is-chat-open" : ""}`}>
+        <div className="support-split-main">
+          <div className="account-layout">
         <aside>
-          <div className="flex gap-3.5 items-center pb-5 mb-4 border-b border-border">
+          <div className="hidden md:flex gap-3.5 items-center pb-5 mb-4 border-b border-border">
             <span className="w-12 h-12 rounded-full bg-secondary text-primary grid place-items-center text-base font-bold shrink-0">
               {initials}
             </span>
@@ -170,12 +228,10 @@ export function AccountView({ section }: { section: string }) {
           <h1 className="page-title">
             {accountPages.find((p) => p[0] === section)?.[1] ?? "My account"}
           </h1>
-          <p className="page-subtitle mb-5">
+          <p className="page-subtitle mb-4">
             {section === "favorites"
               ? "A little collection of the things you love."
-              : section === "rewards"
-                ? "Every fresh find brings a little more goodness."
-                : "Your everyday details, all in one place."}
+              : "Your everyday details, all in one place."}
           </p>
 
           {section === "orders" && (
@@ -195,25 +251,25 @@ export function AccountView({ section }: { section: string }) {
 
           <div className="account-scroll">
             {section === "profile" ? (
-            <div className="space-y-8">
-              <div className="pb-6 border-b border-border flex flex-wrap items-center justify-between gap-5">
-                <div className="flex items-center gap-4">
-                  <span className="w-16 h-16 rounded-full bg-secondary text-primary grid place-items-center text-xl font-bold shrink-0">
-                    {initials}
-                  </span>
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <h2 className="text-xl font-bold text-foreground">{profile.name}</h2>
-                      <span className="px-2.5 py-0.5 rounded-full bg-secondary text-primary text-[11px] font-semibold">
+            <div className="profile-dashboard">
+              <div className="profile-header-row">
+                <div className="profile-identity">
+                  <span className="profile-avatar">{initials}</span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-lg font-bold text-foreground leading-tight">
+                        {profile.name}
+                      </h2>
+                      <span className="px-2.5 py-0.5 rounded-full bg-secondary text-primary text-[11px] font-semibold whitespace-nowrap">
                         Member since Nov 2026
                       </span>
                     </div>
-                    <p className="text-sm text-muted-foreground mt-1">
+                    <p className="text-xs text-muted-foreground mt-1 break-words">
                       {profile.email} · {profile.phone}
                     </p>
                   </div>
                 </div>
-                <Button asChild variant="outline" size="sm">
+                <Button asChild variant="outline" size="sm" className="shrink-0">
                   <Link href="/account/settings">
                     <Pencil size={13} />
                     Edit profile
@@ -221,78 +277,57 @@ export function AccountView({ section }: { section: string }) {
                 </Button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pb-8 border-b border-border">
+              <div className="profile-stat-row">
+                <div className="flex flex-wrap items-center gap-6">
+                  <Link href="/account/orders" className="inline-flex items-center gap-2.5 group">
+                    <ShoppingBag size={17} className="text-primary shrink-0" />
+                    <strong className="text-lg font-bold text-foreground leading-none">
+                      {orders.length}
+                    </strong>
+                    <span className="text-xs font-medium text-muted-foreground group-hover:text-foreground">
+                      Total orders
+                    </span>
+                  </Link>
+                  <Link href="/account/favorites" className="inline-flex items-center gap-2.5 group">
+                    <Heart size={17} className="text-primary shrink-0" />
+                    <strong className="text-lg font-bold text-foreground leading-none">
+                      {favorites.length}
+                    </strong>
+                    <span className="text-xs font-medium text-muted-foreground group-hover:text-foreground">
+                      Favorites
+                    </span>
+                  </Link>
+                </div>
                 <Link
                   href="/account/orders"
-                  className="group block sm:pr-6 sm:border-r sm:border-border"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline shrink-0"
                 >
-                  <div className="flex items-center justify-between text-muted-foreground text-xs font-medium">
-                    <span>Total orders</span>
-                    <ShoppingBag size={16} className="text-primary" />
-                  </div>
-                  <strong className="block text-2xl font-bold text-foreground mt-2">
-                    {orders.length}
-                  </strong>
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-primary mt-2 group-hover:underline">
-                    View order history <ArrowRight size={12} />
-                  </span>
-                </Link>
-
-                <Link
-                  href="/account/favorites"
-                  className="group block sm:pr-6 sm:border-r sm:border-border"
-                >
-                  <div className="flex items-center justify-between text-muted-foreground text-xs font-medium">
-                    <span>Saved favorites</span>
-                    <Heart size={16} className="text-primary" />
-                  </div>
-                  <strong className="block text-2xl font-bold text-foreground mt-2">
-                    {favorites.length}
-                  </strong>
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-primary mt-2 group-hover:underline">
-                    Browse saved items <ArrowRight size={12} />
-                  </span>
-                </Link>
-
-                <Link href="/account/rewards" className="group block">
-                  <div className="flex items-center justify-between text-muted-foreground text-xs font-medium">
-                    <span>Dovan rewards</span>
-                    <Gift size={16} className="text-primary" />
-                  </div>
-                  <strong className="block text-2xl font-bold text-foreground mt-2">
-                    {points.toLocaleString()} pts
-                  </strong>
-                  <div className="mt-2.5 h-1.5 rounded-full bg-muted overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-primary"
-                      style={{ width: `${Math.min(100, Math.round((points / 2000) * 100))}%` }}
-                    />
-                  </div>
+                  View order history <ArrowRight size={13} />
                 </Link>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-                <div className="lg:col-span-7 space-y-5">
-                  <div className="flex items-center justify-between gap-3">
+              <div className="profile-grid">
+                <div className="profile-section-col">
+                  <div className="profile-panel-head">
                     <div>
-                      <h3 className="text-base font-bold text-foreground">Latest order</h3>
+                      <h3 className="text-sm font-bold text-foreground">Latest order</h3>
                       <p className="text-xs text-muted-foreground mt-0.5">
                         Your most recent delivery status
                       </p>
                     </div>
                     <Link
                       href="/account/orders"
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline shrink-0"
                     >
                       All orders <ArrowRight size={13} />
                     </Link>
                   </div>
 
                   {orders[0] ? (
-                    <div className="space-y-4">
-                      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border">
-                        <div>
-                          <div className="flex items-center gap-2.5">
+                    <div className="profile-order-body">
+                      <div className="flex items-start justify-between gap-3 py-3 border-y border-border">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
                             <strong className="text-sm font-bold text-foreground">
                               {orders[0].id}
                             </strong>
@@ -303,76 +338,48 @@ export function AccountView({ section }: { section: string }) {
                             {orders[0].items.length === 1 ? "item" : "items"} · {orders[0].payment}
                           </p>
                         </div>
-                        <strong className="text-base font-bold text-foreground">
+                        <strong className="text-sm font-bold text-foreground shrink-0">
                           {money(orders[0].total)}
                         </strong>
                       </div>
-
-                      <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                        {["Confirmed", "Preparing", "Delivered"].map((step, i) => {
-                          const currentStep =
-                            orders[0]?.status === "Delivered"
-                              ? 2
-                              : orders[0]?.status === "Preparing"
-                                ? 1
-                                : 0;
-                          const done = i <= currentStep;
-                          return (
-                            <div key={step} className="space-y-1.5">
-                              <div
-                                className={`h-1.5 rounded-full ${
-                                  done ? "bg-primary" : "bg-muted"
-                                }`}
-                              />
-                              <span
-                                className={
-                                  done ? "font-semibold text-foreground" : "text-muted-foreground"
-                                }
-                              >
-                                {step}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
                     </div>
                   ) : (
-                    <p className="text-sm text-muted-foreground py-4">
+                    <p className="text-xs text-muted-foreground pt-3 mt-3 border-t border-border">
                       You haven&apos;t placed an order yet.
                     </p>
                   )}
                 </div>
 
-                <div className="lg:col-span-5 space-y-4">
-                  <div className="flex items-center justify-between gap-3">
+                <div className="profile-section-col">
+                  <div className="profile-panel-head">
                     <div>
-                      <h3 className="text-base font-bold text-foreground">Delivery &amp; contact</h3>
+                      <h3 className="text-sm font-bold text-foreground">Delivery &amp; contact</h3>
                       <p className="text-xs text-muted-foreground mt-0.5">
                         Default shipping details
                       </p>
                     </div>
                     <Link
                       href="/account/addresses"
-                      className="text-xs font-semibold text-primary hover:underline"
+                      className="text-xs font-semibold text-primary hover:underline shrink-0"
                     >
                       Manage
                     </Link>
                   </div>
 
-                  <dl className="divide-y divide-border border-t border-border text-xs">
-                    <div className="flex justify-between gap-4 py-3">
-                      <dt className="text-muted-foreground">Default city</dt>
-                      <dd className="font-semibold text-foreground">{location}</dd>
+                  <dl className="divide-y divide-border border-t border-border text-xs mt-3">
+                    <div className="flex items-center justify-between gap-4 py-2.5">
+                      <dt className="text-muted-foreground shrink-0">Default city</dt>
+                      <dd className="font-semibold text-foreground text-right">{location}</dd>
                     </div>
-                    <div className="flex justify-between gap-4 py-3">
-                      <dt className="text-muted-foreground">Primary address</dt>
-                      <dd className="font-semibold text-foreground text-right max-w-[220px]">
+                    <div className="flex items-start justify-between gap-4 py-2.5">
+                      <dt className="text-muted-foreground shrink-0">Primary address</dt>
+                      <dd className="font-semibold text-foreground text-right max-w-[230px]">
                         {addresses[0]?.address ?? "Not set"}
                       </dd>
                     </div>
-                    <div className="flex justify-between gap-4 py-3">
-                      <dt className="text-muted-foreground">Contact phone</dt>
-                      <dd className="font-semibold text-foreground">{profile.phone}</dd>
+                    <div className="flex items-center justify-between gap-4 py-2.5">
+                      <dt className="text-muted-foreground shrink-0">Contact phone</dt>
+                      <dd className="font-semibold text-foreground text-right">{profile.phone}</dd>
                     </div>
                   </dl>
                 </div>
@@ -382,32 +389,56 @@ export function AccountView({ section }: { section: string }) {
             <>
               <div className="flex justify-between mb-5">
                 <p className="text-xs text-muted-foreground">Your favorite delivery spots.</p>
-                <Button size="sm" onClick={() => setAddressModal(true)}>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setEditingAddress(null);
+                    setAddressModalOpen(true);
+                  }}
+                >
                   <Plus />
                   Add address
                 </Button>
               </div>
               {addresses.map((a) => (
                 <div key={a.id} className="record-card">
-                  <div className="flex justify-between">
-                    <div>
-                      <div className="flex items-center gap-3">
-                        <MapPin size={17} className="text-primary" />
+                  <div className="flex justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <MapPin size={17} className="text-primary shrink-0" />
                         <h3>{a.label}</h3>
-                        {a.id === 1 && <span className="status">Default</span>}
+                        {a.id === addresses[0]?.id && <span className="status">Default</span>}
+                        {typeof a.latitude === "number" && typeof a.longitude === "number" && (
+                          <span className="text-[11px] text-primary bg-secondary px-2 py-0.5 rounded-full">
+                            GPS verified
+                          </span>
+                        )}
                       </div>
-                      <p className="text-sm mt-4">{a.name}</p>
-                      <p className="text-xs text-muted-foreground mt-2">{a.address}</p>
-                      <p className="text-xs text-muted-foreground mt-2">{a.phone}</p>
+                      <p className="text-sm mt-3 font-medium">{a.name}</p>
+                      <p className="text-xs text-muted-foreground mt-1.5">{a.address}</p>
+                      <p className="text-xs text-muted-foreground mt-1">{a.phone}</p>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Remove address"
-                      onClick={() => setAddresses(addresses.filter((x) => x.id !== a.id))}
-                    >
-                      <Trash2 />
-                    </Button>
+                    <div className="flex items-start gap-1 shrink-0">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Edit address"
+                        onClick={() => {
+                          setEditingAddress(a);
+                          setAddressModalOpen(true);
+                        }}
+                      >
+                        <Pencil />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Remove address"
+                        onClick={() => setAddresses(addresses.filter((x) => x.id !== a.id))}
+                      >
+                        <Trash2 />
+                      </Button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -685,126 +716,28 @@ export function AccountView({ section }: { section: string }) {
                 </div>
               ))}
             </>
-          ) : section === "rewards" ? (
-            <>
-              <div className="bg-secondary p-6 sm:p-7 rounded-lg flex flex-col sm:flex-row justify-between gap-5 items-start sm:items-center">
-                <div>
-                  <span className="text-xs text-primary font-semibold">YOUR DOVAN POINTS</span>
-                  <h2 className="text-4xl text-primary mt-3">{points.toLocaleString()}</h2>
-                  <p className="text-xs text-muted-foreground mt-3">
-                    A little reward for choosing everyday goodness.
-                  </p>
-                  <Button asChild className="mt-5">
-                    <Link href="/account/rewards-shop">
-                      Explore rewards
-                      <ArrowRight />
-                    </Link>
-                  </Button>
-                </div>
-                <Gift size={64} strokeWidth={1.2} className="text-primary" />
-              </div>
-              <h3 className="text-lg mt-8 mb-5">Your rewards activity</h3>
-              {[
-                ["Welcome to Dovan", "+1,000 points", "Nov 20"],
-                ["Fresh finds, first order", "+200 points", "Nov 24"],
-                ["Order DV-10482", "+50 points", "Nov 27"],
-              ].map(([title, value, date]) => (
-                <div
-                  className="flex justify-between border-b border-border py-5 text-xs"
-                  key={title}
-                >
-                  <span>
-                    {title}
-                    <span className="text-muted-foreground block mt-2">{date}, 2026</span>
-                  </span>
-                  <strong className="text-primary">{value}</strong>
-                </div>
-              ))}
-            </>
-          ) : section === "rewards-shop" ? (
-            <>
-              <div className="status mb-5">Your balance: {points} points</div>
-              <div className="grid sm:grid-cols-3 gap-4">
-                {[
-                  ["Free delivery", "250", "Save the delivery fee on your next order."],
-                  ["Rs. 100 off", "500", "A little treat for your next fresh basket."],
-                  ["Rs. 250 off", "1000", "More of the goodness you love."],
-                ].map(([title, cost, desc]) => {
-                  const amount = Number(cost);
-                  const used = redeemed.includes(title ?? "");
-                  return (
-                    <div className="record-card" key={title}>
-                      <Gift size={30} className="text-primary mb-4" />
-                      <h3>{title}</h3>
-                      <p className="text-xs text-muted-foreground mt-3 leading-6">{desc}</p>
-                      <strong className="block mt-5 text-primary text-sm">{cost} points</strong>
-                      <Button
-                        className="w-full mt-5"
-                        variant="outline"
-                        disabled={used || points < amount}
-                        onClick={() => {
-                          setPoints(points - amount);
-                          setRedeemed([...redeemed, title ?? ""]);
-                          toast.success(`${title} redeemed! Demo reward code: FRESH${amount}`);
-                        }}
-                      >
-                        {used ? "Redeemed" : "Redeem reward"}
-                        <Check />
-                      </Button>
-                    </div>
-                  );
-                })}
-              </div>
-            </>
-          ) : section === "referrals" ? (
-            <>
-              <div className="bg-peach p-8 rounded-lg">
-                <UsersRound size={35} className="text-primary" />
-                <h2 className="text-2xl mt-5">Good things are better shared.</h2>
-                <p className="text-sm text-muted-foreground mt-4 max-w-lg leading-7">
-                  Invite a friend to Dovan. When they place their first order, you both receive 200
-                  demo reward points.
-                </p>
-                <div className="flex gap-3 mt-6 max-w-sm">
-                  <input aria-label="Referral code" value="DOVAN-ABISHEK" readOnly />
-                  <Button
-                    onClick={async () => {
-                      try {
-                        await navigator.clipboard.writeText("DOVAN-ABISHEK");
-                        toast.success("Referral code copied.");
-                      } catch {
-                        toast.info("Your referral code: DOVAN-ABISHEK");
-                      }
-                    }}
-                  >
-                    <Copy />
-                    Copy
-                  </Button>
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6">
-                {[
-                  ["Friends invited", "3"],
-                  ["Successful referrals", "2"],
-                  ["Points earned", "400"],
-                ].map(([label, val]) => (
-                  <div className="record-card" key={label}>
-                    <p className="text-[10px] text-muted-foreground">{label}</p>
-                    <strong className="text-xl block mt-3">{val}</strong>
-                  </div>
-                ))}
-              </div>
-            </>
           ) : section === "support" ? (
             <>
-              <div className="flex justify-between items-center mb-6">
+              <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
                 <p className="text-sm text-muted-foreground">
                   A little help, whenever you need it.
                 </p>
-                <Button onClick={() => setTicketModal(true)}>
-                  <Plus />
-                  New ticket
-                </Button>
+                <div className="flex items-center gap-2.5">
+                  <Button
+                    variant="outline"
+                    className="shadow-none"
+                    onClick={() => {
+                      if (!liveChatOpen) setLiveChatOpen(true);
+                    }}
+                  >
+                    <MessageCircle />
+                    Live chat
+                  </Button>
+                  <Button onClick={() => setTicketModal(true)}>
+                    <Plus />
+                    New ticket
+                  </Button>
+                </div>
               </div>
               {tickets.map((t) => (
                 <div
@@ -1133,15 +1066,6 @@ export function AccountView({ section }: { section: string }) {
                     </label>
                   );
                 })}
-                <label className="form-field mt-5">
-                  Preferred language
-                  <select
-                    onChange={(e) => toast.success(`Language set to ${e.target.value}`)}
-                  >
-                    <option>English</option>
-                    <option>नेपाली</option>
-                  </select>
-                </label>
                 <p className="text-xs text-muted-foreground mt-6">
                   This is a demo account. No real personal data or authentication is used.
                 </p>
@@ -1151,51 +1075,43 @@ export function AccountView({ section }: { section: string }) {
           </div>
         </section>
       </div>
+        </div>
 
-      {addressModal && (
-        <Modal title="Add a delivery address" close={() => setAddressModal(false)}>
-          <form
-            className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const data = new FormData(e.currentTarget);
-              setAddresses([
-                ...addresses,
-                {
-                  id: Date.now(),
-                  label: String(data.get("label")),
-                  name: String(data.get("name")),
-                  address: String(data.get("address")),
-                  phone: String(data.get("phone")),
-                },
-              ]);
-              setAddressModal(false);
+        <AnimatePresence initial={false}>
+          {liveChatOpen && (
+            <LiveChatPanel
+              messages={chatMessages}
+              typing={chatTyping}
+              onClose={() => setLiveChatOpen(false)}
+              onSend={sendChatMessage}
+            />
+          )}
+        </AnimatePresence>
+      </div>
+
+      {addressModalOpen && (
+        <AddressModal
+          initialAddress={editingAddress}
+          defaultName={profile.name}
+          defaultPhone={profile.phone}
+          onClose={() => {
+            setAddressModalOpen(false);
+            setEditingAddress(null);
+          }}
+          onSave={(payload, existingId) => {
+            if (existingId) {
+              setAddresses((prev) =>
+                prev.map((item) => (item.id === existingId ? { ...payload, id: existingId } : item)),
+              );
+              toast.success("Delivery address updated.");
+            } else {
+              setAddresses((prev) => [...prev, { ...payload, id: Date.now() }]);
               toast.success("Delivery address saved.");
-            }}
-          >
-            {[
-              ["label", "Address label", "Home or Work"],
-              ["name", "Full name", "Your full name"],
-              ["address", "Complete address", "Street, area, and city"],
-              ["phone", "Phone number", "10-digit number"],
-            ].map(([key, label, placeholder]) => (
-              <label className="form-field" key={key}>
-                {label}
-                <input
-                  required
-                  minLength={2}
-                  name={key}
-                  placeholder={placeholder}
-                  {...(key === "phone" ? { pattern: "[0-9]{10}" } : {})}
-                />
-              </label>
-            ))}
-            <Button type="submit" className="w-full">
-              Save address
-              <Check />
-            </Button>
-          </form>
-        </Modal>
+            }
+            setAddressModalOpen(false);
+            setEditingAddress(null);
+          }}
+        />
       )}
 
       {ticketModal && (

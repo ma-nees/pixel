@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight,
   Bell,
@@ -13,6 +13,8 @@ import {
   Heart,
   Home,
   Layers,
+  LogIn,
+  LogOut,
   MapPin,
   Menu,
   Minus,
@@ -135,7 +137,7 @@ export function Modal({
 }
 
 export function Header() {
-  const { cart, products, profile, add } = useDemo();
+  const { cart, products, profile, add, isLoggedIn, setIsLoggedIn } = useDemo();
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -316,35 +318,76 @@ export function Header() {
               >
                 <UserRound size={21} />
                 <span className="label text-left">
-                  <span className="block text-[10px] font-normal text-muted-foreground">
-                    Hello, {profile.name.split(" ")[0] || "there"}
-                  </span>
-                  <span className="text-xs font-medium">My account</span>
+                  {isLoggedIn ? (
+                    <>
+                      <span className="block text-[10px] font-normal text-muted-foreground">
+                        Hello, {profile.name.split(" ")[0] || "there"}
+                      </span>
+                      <span className="text-xs font-medium">My account</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="block text-[10px] font-normal text-muted-foreground">
+                        Welcome
+                      </span>
+                      <span className="text-xs font-medium">Sign in</span>
+                    </>
+                  )}
                 </span>
               </button>
               {accountOpen && (
-                <div className="absolute right-0 top-10 z-50 w-44 border border-border bg-background p-2 rounded-md shadow-sm">
-                  <Link
-                    href="/account/profile"
-                    className="block p-2 text-xs rounded hover:bg-muted"
-                    onClick={() => setAccountOpen(false)}
-                  >
-                    My profile
-                  </Link>
-                  <Link
-                    href="/account/orders"
-                    className="block p-2 text-xs rounded hover:bg-muted"
-                    onClick={() => setAccountOpen(false)}
-                  >
-                    My orders
-                  </Link>
-                  <Link
-                    href="/account/rewards"
-                    className="block p-2 text-xs rounded hover:bg-muted"
-                    onClick={() => setAccountOpen(false)}
-                  >
-                    Rewards & points
-                  </Link>
+                <div className="absolute right-0 top-10 z-50 w-44 border border-border bg-card p-2 rounded-md shadow-sm">
+                  {isLoggedIn ? (
+                    <>
+                      <Link
+                        href="/account/profile"
+                        className="block p-2 text-xs rounded hover:bg-muted"
+                        onClick={() => setAccountOpen(false)}
+                      >
+                        My profile
+                      </Link>
+                      <Link
+                        href="/account/orders"
+                        className="block p-2 text-xs rounded hover:bg-muted"
+                        onClick={() => setAccountOpen(false)}
+                      >
+                        My orders
+                      </Link>
+                      <Link
+                        href="/account/favorites"
+                        className="block p-2 text-xs rounded hover:bg-muted"
+                        onClick={() => setAccountOpen(false)}
+                      >
+                        Favorites
+                      </Link>
+                      <div className="border-t border-border my-1" />
+                      <button
+                        type="button"
+                        className="w-full text-left flex items-center gap-2 p-2 text-xs rounded text-destructive hover:bg-muted cursor-pointer"
+                        onClick={() => {
+                          setIsLoggedIn(false);
+                          setAccountOpen(false);
+                          toast.success("You have been logged out");
+                        }}
+                      >
+                        <LogOut size={14} />
+                        Log out
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="w-full text-left flex items-center gap-2 p-2 text-xs font-medium text-primary rounded hover:bg-muted cursor-pointer"
+                      onClick={() => {
+                        setIsLoggedIn(true);
+                        setAccountOpen(false);
+                        toast.success(`Welcome back, ${profile.name.split(" ")[0] || "there"}`);
+                      }}
+                    >
+                      <LogIn size={14} />
+                      Sign in
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -477,7 +520,6 @@ export function Footer() {
             <Link href="/shop">Shop all products</Link>
             <Link href={shopHref({ deals: true })}>Special deals</Link>
             <Link href={shopHref({ sort: "new" })}>New arrivals</Link>
-            <Link href="/account/rewards">Dovan rewards</Link>
           </div>
           <div>
             <h4>Here to help</h4>
@@ -490,7 +532,6 @@ export function Footer() {
             <h4>Grow with us</h4>
             <Link href="/seller/overview">Become a seller</Link>
             <Link href="/delivery/overview">Delivery partners</Link>
-            <Link href="/account/referrals">Refer a friend</Link>
             <Link href="/admin/overview">Admin center</Link>
           </div>
         </div>
@@ -558,7 +599,7 @@ export function ProductCard({ product: p }: { product: Product }) {
   const inCart = (cart[p.id] ?? 0) > 0;
 
   return (
-    <article className="product-card">
+    <article className="product-card" data-product-id={p.id}>
       <div className="product-media">
         {p.badge && <span className="product-badge">{p.badge}</span>}
         <button
@@ -618,9 +659,106 @@ export function ProductCard({ product: p }: { product: Product }) {
   );
 }
 
-export function ProductGrid({ products }: { products: Product[] }) {
+export function ProductGrid({
+  products,
+  animateLayout = false,
+}: {
+  products: Product[];
+  animateLayout?: boolean;
+}) {
+  const gridRef = useRef<HTMLDivElement>(null);
+  const prevRectsRef = useRef<Map<string, DOMRect>>(new Map());
+  const hasRenderedRef = useRef(false);
+
+  useLayoutEffect(() => {
+    if (!animateLayout) return undefined;
+    const grid = gridRef.current;
+    if (!grid) return undefined;
+
+    const cards = Array.from(grid.querySelectorAll<HTMLElement>("[data-product-id]"));
+    const nextRects = new Map<string, DOMRect>();
+    for (const card of cards) {
+      const id = card.dataset["productId"];
+      if (id) nextRects.set(id, card.getBoundingClientRect());
+    }
+
+    const reducedMotion =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (hasRenderedRef.current && !reducedMotion) {
+      const cleanups: number[] = [];
+
+      cards.forEach((card, index) => {
+        const id = card.dataset["productId"];
+        if (!id) return;
+        const nextRect = nextRects.get(id);
+        const prevRect = prevRectsRef.current.get(id);
+        if (!nextRect) return;
+
+        const delay = Math.min(index, 7) * 20;
+
+        if (prevRect) {
+          const dx = prevRect.left - nextRect.left;
+          const dy = prevRect.top - nextRect.top;
+          if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+
+          card.style.transition = "none";
+          card.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(0.985)`;
+          card.style.willChange = "transform";
+
+          const rafId = window.requestAnimationFrame(() => {
+            card.style.transition = `transform 280ms cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms`;
+            card.style.transform = "translate3d(0, 0, 0) scale(1)";
+          });
+          cleanups.push(rafId);
+
+          const timerId = window.setTimeout(() => {
+            card.style.transition = "";
+            card.style.transform = "";
+            card.style.willChange = "";
+          }, 320 + delay);
+          cleanups.push(timerId);
+        } else {
+          card.style.transition = "none";
+          card.style.opacity = "0";
+          card.style.transform = "translate3d(0, 10px, 0) scale(0.975)";
+          card.style.willChange = "transform, opacity";
+
+          const rafId = window.requestAnimationFrame(() => {
+            card.style.transition = `transform 260ms cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms, opacity 220ms ease ${delay}ms`;
+            card.style.opacity = "1";
+            card.style.transform = "translate3d(0, 0, 0) scale(1)";
+          });
+          cleanups.push(rafId);
+
+          const timerId = window.setTimeout(() => {
+            card.style.transition = "";
+            card.style.opacity = "";
+            card.style.transform = "";
+            card.style.willChange = "";
+          }, 300 + delay);
+          cleanups.push(timerId);
+        }
+      });
+
+      prevRectsRef.current = nextRects;
+      return () => {
+        cleanups.forEach((id) => {
+          window.cancelAnimationFrame(id);
+          window.clearTimeout(id);
+        });
+      };
+    }
+
+    prevRectsRef.current = nextRects;
+    hasRenderedRef.current = true;
+    return undefined;
+  }, [animateLayout, products]);
+
   return (
-    <div className="product-grid">
+    <div className="product-grid" ref={gridRef}>
       {products.map((p) => (
         <ProductCard product={p} key={p.id} />
       ))}
