@@ -477,9 +477,8 @@ export function AccountView({ section }: { section: string }) {
                         {!isDefault && (
                           <Button
                             type="button"
-                            variant="outline"
                             size="sm"
-                            className="h-8 px-3 text-xs border-primary/40 text-primary hover:bg-secondary hover:text-primary"
+                            className="h-8 px-3 text-xs"
                             onClick={() => {
                               setAddresses([a, ...addresses.filter((x) => x.id !== a.id)]);
                               toast.success(`${a.label} set as default address`);
@@ -847,7 +846,7 @@ export function AccountView({ section }: { section: string }) {
                       ["Delivery city", location],
                     ].map(([label, value]) => (
                       <div key={label} className="flex justify-between gap-4 py-3.5">
-                        <dt className="text-muted-foreground font-bold">{label}</dt>
+                        <dt className="text-foreground font-bold">{label}</dt>
                         <dd className="font-semibold text-foreground text-right">{value}</dd>
                       </div>
                     ))}
@@ -951,13 +950,13 @@ export function AccountView({ section }: { section: string }) {
                   {!editingPassword ? (
                     <dl className="divide-y divide-border border-y border-border text-sm">
                       <div className="flex justify-between gap-4 py-3.5">
-                        <dt className="text-muted-foreground font-bold">Password</dt>
+                        <dt className="text-foreground font-bold">Password</dt>
                         <dd className="font-semibold text-foreground tracking-widest">
                           ••••••••••••
                         </dd>
                       </div>
                       <div className="flex justify-between gap-4 py-3.5">
-                        <dt className="text-muted-foreground font-bold">Last updated</dt>
+                        <dt className="text-foreground font-bold">Last updated</dt>
                         <dd className="font-semibold text-foreground">{passwordUpdatedAt}</dd>
                       </div>
                     </dl>
@@ -1075,12 +1074,13 @@ export function AccountView({ section }: { section: string }) {
                   const k = key as keyof typeof preference;
                   return (
                     <label
-                      className="flex items-center justify-between border-b border-border py-4 text-sm cursor-pointer"
+                      className="flex items-center justify-between gap-4 border-b border-border py-4 pr-1 text-sm cursor-pointer"
                       key={key}
                     >
                       <span>{label}</span>
                       <input
                         type="checkbox"
+                        className="h-4 w-4 shrink-0 cursor-pointer"
                         checked={preference[k]}
                         onChange={(e) => {
                           setPreference({ ...preference, [k]: e.target.checked });

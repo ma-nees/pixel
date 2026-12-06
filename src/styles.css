@@ -1806,7 +1806,7 @@
 }
 .dashboard {
   min-height: 100vh;
-  background: var(--muted);
+  background: var(--background);
 }
 .sidebar {
   width: 235px;
