@@ -220,23 +220,31 @@ export function ProductManagement({
 }) {
   const { products, setProducts } = useDemo();
   const [q, setQ] = useState("");
-  const [status, setStatus] = useState("All statuses");
-  const [editing, setEditing] = useState<Product | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [removing, setRemoving] = useState<Product | null>(null);
-  const [page, setPage] = useState(1);
-  const showStatus =
+  const [status, setStatus] = useState(() =>
     section === "pending-products"
       ? "Pending"
       : section === "approved-products"
         ? "Approved"
         : section === "rejected-products"
           ? "Rejected"
-          : status;
+          : "All",
+  );
+  const [editing, setEditing] = useState<Product | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<Product | null>(null);
+  const [page, setPage] = useState(1);
+
+  const statusCounts = {
+    All: products.length,
+    Approved: products.filter((p) => p.status === "Approved").length,
+    Pending: products.filter((p) => p.status === "Pending").length,
+    Rejected: products.filter((p) => p.status === "Rejected").length,
+  } as const;
+
   const filtered = products.filter(
     (p) =>
       p.name.toLowerCase().includes(q.toLowerCase()) &&
-      (showStatus === "All statuses" || p.status === showStatus),
+      (status === "All" || p.status === status),
   );
   const rows = filtered.slice((page - 1) * 6, page * 6);
   const update = (id: string, value: string) => {
@@ -245,8 +253,23 @@ export function ProductManagement({
   };
   return (
     <>
-      <div className="data-panel">
-        <div className="table-tools">
+      <div className={role === "seller" ? "space-y-4" : "data-panel"}>
+        <div className="tabs !mt-0 !mb-2">
+          {(["All", "Approved", "Pending", "Rejected"] as const).map((tab) => (
+            <button
+              type="button"
+              key={tab}
+              className={status === tab ? "active" : ""}
+              onClick={() => {
+                setStatus(tab);
+                setPage(1);
+              }}
+            >
+              {tab} ({statusCounts[tab]})
+            </button>
+          ))}
+        </div>
+        <div className="table-tools !mt-2">
           <input
             placeholder="Search products..."
             aria-label="Search management products"
@@ -256,25 +279,10 @@ export function ProductManagement({
               setPage(1);
             }}
           />
-          <div className="flex gap-3">
-            <select
-              aria-label="Product status filter"
-              value={status}
-              onChange={(e) => {
-                setStatus(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option>All statuses</option>
-              <option>Approved</option>
-              <option>Pending</option>
-              <option>Rejected</option>
-            </select>
-            <Button onClick={() => setAdding(true)}>
-              <Plus />
-              Add product
-            </Button>
-          </div>
+          <Button size="sm" onClick={() => setAdding(true)}>
+            <Plus />
+            Add product
+          </Button>
         </div>
         <div className="table-wrap">
           <table className="data-table">

@@ -30,9 +30,6 @@ export const sellerSections = [
   "overview",
   "products",
   "add-product",
-  "pending-products",
-  "approved-products",
-  "rejected-products",
   "stock",
 ];
 export const deliverySections = [
