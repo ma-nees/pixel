@@ -192,7 +192,7 @@ export function AccountView({ section }: { section: string }) {
               <p className="text-xs text-muted-foreground mt-0.5">Dovan community member</p>
             </div>
           </div>
-          <nav className="account-nav hidden md:flex">
+          <nav className="account-nav" aria-label="Account sections">
             {accountPages.map(([id, label, Icon]) => (
               <Link href={`/account/${id}`} className={section === id ? "active" : ""} key={id}>
                 <Icon size={17} />
@@ -200,39 +200,39 @@ export function AccountView({ section }: { section: string }) {
               </Link>
             ))}
           </nav>
-          <nav
-            aria-label="Account sections"
-            className="flex md:hidden gap-2 overflow-x-auto pb-1 -mx-1 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          >
-            {accountPages.map(([id, label, Icon]) => {
-              const active = section === id;
-              return (
-                <Link
-                  key={id}
-                  href={`/account/${id}`}
-                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-2 text-xs font-medium shrink-0 transition-colors ${
-                    active
-                      ? "bg-primary text-primary-foreground border-primary"
-                      : "bg-card text-foreground border-border hover:border-primary/50"
-                  }`}
-                >
-                  <Icon size={14} />
-                  {label}
-                </Link>
-              );
-            })}
-          </nav>
         </aside>
 
         <section>
-          <h1 className="page-title">
-            {accountPages.find((p) => p[0] === section)?.[1] ?? "My account"}
-          </h1>
-          <p className="page-subtitle mb-4">
-            {section === "favorites"
-              ? "A little collection of the things you love."
-              : "Your everyday details, all in one place."}
-          </p>
+          {section === "addresses" ? (
+            <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
+              <div>
+                <h1 className="page-title">My Addresses</h1>
+                <p className="page-subtitle">Manage your delivery locations</p>
+              </div>
+              <Button
+                size="sm"
+                className="shrink-0"
+                onClick={() => {
+                  setEditingAddress(null);
+                  setAddressModalOpen(true);
+                }}
+              >
+                <Plus size={15} />
+                Add New Address
+              </Button>
+            </div>
+          ) : (
+            <>
+              <h1 className="page-title">
+                {accountPages.find((p) => p[0] === section)?.[1] ?? "My account"}
+              </h1>
+              <p className="page-subtitle mb-4">
+                {section === "favorites"
+                  ? "A little collection of the things you love."
+                  : "Your everyday details, all in one place."}
+              </p>
+            </>
+          )}
 
           {section === "orders" && (
             <div className="tabs !mt-0 !mb-5 shrink-0">
@@ -386,63 +386,124 @@ export function AccountView({ section }: { section: string }) {
               </div>
             </div>
           ) : section === "addresses" ? (
-            <>
-              <div className="flex justify-between mb-5">
-                <p className="text-xs text-muted-foreground">Your favorite delivery spots.</p>
+            addresses.length ? (
+              <div className="address-directory">
+                {addresses.map((a, idx) => {
+                  const isDefault = idx === 0;
+                  const numberLabel = String(idx + 1).padStart(2, "0");
+                  const structuredLocation = [a.tole, a.municipality, a.district, a.province]
+                    .filter(Boolean)
+                    .join(" · ");
+                  const hasGps =
+                    typeof a.latitude === "number" && typeof a.longitude === "number";
+
+                  return (
+                    <div
+                      key={a.id}
+                      className={`address-entry ${isDefault ? "is-default" : ""}`}
+                    >
+                      <div className="address-entry-main">
+                        <span className="address-index" aria-hidden="true">
+                          {numberLabel}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <MapPin size={14} className="text-primary shrink-0" />
+                            <span
+                              className={`address-type-label ${isDefault ? "is-default" : ""}`}
+                            >
+                              {a.label}
+                            </span>
+                            {isDefault && <span className="address-default-tag">Default</span>}
+                            {hasGps && (
+                              <span className="text-[11px] text-muted-foreground">
+                                · GPS verified
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-sm font-semibold text-foreground mt-1.5">
+                            {a.name}
+                          </p>
+                          <p className="text-xs text-foreground/85 mt-1 break-words">
+                            {a.address}
+                          </p>
+                          {structuredLocation && (
+                            <p className="text-[11px] text-muted-foreground mt-0.5 break-words">
+                              {structuredLocation}
+                            </p>
+                          )}
+                          <p className="text-xs text-muted-foreground mt-1">{a.phone}</p>
+                        </div>
+                      </div>
+
+                      <div className="address-entry-actions">
+                        {!isDefault && (
+                          <button
+                            type="button"
+                            className="address-set-default"
+                            onClick={() => {
+                              setAddresses([a, ...addresses.filter((x) => x.id !== a.id)]);
+                              toast.success(`${a.label} set as default address`);
+                            }}
+                          >
+                            Set as Default
+                          </button>
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                          aria-label="Edit address"
+                          title="Edit address"
+                          onClick={() => {
+                            setEditingAddress(a);
+                            setAddressModalOpen(true);
+                          }}
+                        >
+                          <Pencil size={15} />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                          aria-label="Delete address"
+                          title="Delete address"
+                          onClick={() => {
+                            setAddresses(addresses.filter((x) => x.id !== a.id));
+                            toast.success("Address removed");
+                          }}
+                        >
+                          <Trash2 size={15} />
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="address-empty">
+                <span className="address-empty-icon">
+                  <MapPin size={20} />
+                </span>
+                <h2 className="text-base font-bold text-foreground mt-3">
+                  No saved addresses yet
+                </h2>
+                <p className="text-xs text-muted-foreground mt-1 max-w-xs mx-auto">
+                  Add your delivery location to make checkout faster.
+                </p>
                 <Button
                   size="sm"
+                  className="mt-4"
                   onClick={() => {
                     setEditingAddress(null);
                     setAddressModalOpen(true);
                   }}
                 >
-                  <Plus />
-                  Add address
+                  <Plus size={15} />
+                  Add Your First Address
                 </Button>
               </div>
-              {addresses.map((a) => (
-                <div key={a.id} className="record-card">
-                  <div className="flex justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-3">
-                        <MapPin size={17} className="text-primary shrink-0" />
-                        <h3>{a.label}</h3>
-                        {a.id === addresses[0]?.id && <span className="status">Default</span>}
-                        {typeof a.latitude === "number" && typeof a.longitude === "number" && (
-                          <span className="text-[11px] text-primary bg-secondary px-2 py-0.5 rounded-full">
-                            GPS verified
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-sm mt-3 font-medium">{a.name}</p>
-                      <p className="text-xs text-muted-foreground mt-1.5">{a.address}</p>
-                      <p className="text-xs text-muted-foreground mt-1">{a.phone}</p>
-                    </div>
-                    <div className="flex items-start gap-1 shrink-0">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label="Edit address"
-                        onClick={() => {
-                          setEditingAddress(a);
-                          setAddressModalOpen(true);
-                        }}
-                      >
-                        <Pencil />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label="Remove address"
-                        onClick={() => setAddresses(addresses.filter((x) => x.id !== a.id))}
-                      >
-                        <Trash2 />
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </>
+            )
           ) : section === "favorites" ? (
             favorites.length ? (
               <ProductGrid products={products.filter((p) => favorites.includes(p.id))} />

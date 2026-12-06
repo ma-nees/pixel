@@ -131,7 +131,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         if (Array.isArray(v.heroSlides) && v.heroSlides.length > 0) setHeroSlides(v.heroSlides);
         if (Array.isArray(v.pages)) setPages(v.pages);
         if (v.profile && typeof v.profile.name === "string") setProfile(v.profile);
-        if (Array.isArray(v.addresses) && v.addresses.length > 0) setAddresses(v.addresses);
+        if (Array.isArray(v.addresses)) setAddresses(v.addresses);
         if (Array.isArray(v.productQuestions)) setProductQuestions(v.productQuestions);
         if (v.location) setLocation(v.location);
         if (typeof v.points === "number") setPoints(v.points);
