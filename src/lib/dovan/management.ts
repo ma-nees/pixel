@@ -28,7 +28,6 @@ export const adminSections = [
 ];
 export const sellerSections = [
   "overview",
-  "products",
   "add-product",
   "stock",
 ];

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { SellerDashboardView } from "@/components/dovan/role-views";
-import { titleOf } from "@/lib/dovan/management";
+import { sellerSections, titleOf } from "@/lib/dovan/management";
 import { pageMetadata } from "@/lib/dovan/meta";
 
 type Props = {
@@ -17,5 +18,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function SellerSectionPage({ params }: Props) {
   const { section } = await params;
+  if (!sellerSections.includes(section)) {
+    notFound();
+  }
   return <SellerDashboardView section={section} />;
 }

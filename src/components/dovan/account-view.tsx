@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { AnimatePresence } from "framer-motion";
 import { ProductGrid, Empty, Modal, Status } from "@/components/dovan/shared";
 import { AddressModal } from "@/components/dovan/address-modal";
+import { MobileAccountView } from "@/components/dovan/mobile-account-view";
 import {
   LiveChatContent,
   NewTicketContent,
@@ -193,6 +194,10 @@ export function AccountView({ section }: { section: string }) {
 
   return (
     <main className="container-dovan">
+      <div className="md:hidden">
+        <MobileAccountView section={section} />
+      </div>
+      <div className="hidden md:block">
       <div className={`support-split-shell ${activeSupportPanel ? "is-chat-open" : ""}`}>
         <div className="support-split-main">
           <div className="account-layout">
@@ -1244,6 +1249,7 @@ export function AccountView({ section }: { section: string }) {
           </p>
         </Modal>
       )}
+      </div>
     </main>
   );
 }

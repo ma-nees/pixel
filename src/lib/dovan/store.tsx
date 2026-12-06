@@ -50,6 +50,33 @@ export type SavedAddress = {
   longitude?: number;
 };
 
+export type SavedPaymentMethod = {
+  id: string;
+  type: "cod" | "esewa" | "khalti" | "card";
+  label: string;
+  detail: string;
+  isDefault: boolean;
+};
+
+export type ProductReview = {
+  id: string;
+  productId: string;
+  productName: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+};
+
+const initialPaymentMethods: SavedPaymentMethod[] = [
+  {
+    id: "pm-cod",
+    type: "cod",
+    label: "Cash on Delivery",
+    detail: "Pay at your doorstep when your order arrives",
+    isDefault: true,
+  },
+];
+
 const initialProfile: DemoProfile = {
   name: "Abishek Stha",
   email: "abishek.stha@example.com",
@@ -89,6 +116,10 @@ type Store = {
   setProfile: Dispatch<SetStateAction<DemoProfile>>;
   addresses: SavedAddress[];
   setAddresses: Dispatch<SetStateAction<SavedAddress[]>>;
+  paymentMethods: SavedPaymentMethod[];
+  setPaymentMethods: Dispatch<SetStateAction<SavedPaymentMethod[]>>;
+  reviews: ProductReview[];
+  setReviews: Dispatch<SetStateAction<ProductReview[]>>;
   productQuestions: ProductQuestion[];
   setProductQuestions: Dispatch<SetStateAction<ProductQuestion[]>>;
   location: string;
@@ -112,6 +143,9 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   const [pages, setPages] = useState<CmsPage[]>(initialPages);
   const [profile, setProfile] = useState<DemoProfile>(initialProfile);
   const [addresses, setAddresses] = useState<SavedAddress[]>(initialAddresses);
+  const [paymentMethods, setPaymentMethods] =
+    useState<SavedPaymentMethod[]>(initialPaymentMethods);
+  const [reviews, setReviews] = useState<ProductReview[]>([]);
   const [productQuestions, setProductQuestions] = useState<ProductQuestion[]>([]);
   const [location, setLocation] = useState("Kathmandu");
   const [role, setRole] = useState("Customer");
@@ -132,6 +166,10 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         if (Array.isArray(v.pages)) setPages(v.pages);
         if (v.profile && typeof v.profile.name === "string") setProfile(v.profile);
         if (Array.isArray(v.addresses)) setAddresses(v.addresses);
+        if (Array.isArray(v.paymentMethods) && v.paymentMethods.length > 0) {
+          setPaymentMethods(v.paymentMethods);
+        }
+        if (Array.isArray(v.reviews)) setReviews(v.reviews);
         if (Array.isArray(v.productQuestions)) setProductQuestions(v.productQuestions);
         if (v.location) setLocation(v.location);
         if (typeof v.points === "number") setPoints(v.points);
@@ -157,6 +195,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
             pages,
             profile,
             addresses,
+            paymentMethods,
+            reviews,
             productQuestions,
             location,
             points,
@@ -177,6 +217,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     pages,
     profile,
     addresses,
+    paymentMethods,
+    reviews,
     productQuestions,
     location,
     points,
@@ -213,6 +255,10 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         setProfile,
         addresses,
         setAddresses,
+        paymentMethods,
+        setPaymentMethods,
+        reviews,
+        setReviews,
         productQuestions,
         setProductQuestions,
         location,

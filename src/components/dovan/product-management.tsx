@@ -254,35 +254,40 @@ export function ProductManagement({
   return (
     <>
       <div className={role === "seller" ? "space-y-4" : "data-panel"}>
-        <div className="tabs !mt-0 !mb-2">
-          {(["All", "Approved", "Pending", "Rejected"] as const).map((tab) => (
-            <button
-              type="button"
-              key={tab}
-              className={status === tab ? "active" : ""}
-              onClick={() => {
-                setStatus(tab);
+        <div className="flex flex-wrap items-center justify-between gap-3 my-2">
+          <div className="tabs !my-0 !border-b-0">
+            {(["All", "Approved", "Pending", "Rejected"] as const).map((tab) => (
+              <button
+                type="button"
+                key={tab}
+                className={status === tab ? "active" : ""}
+                onClick={() => {
+                  setStatus(tab);
+                  setPage(1);
+                }}
+              >
+                {tab} ({statusCounts[tab]})
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5 ml-auto">
+            <input
+              placeholder="Search products..."
+              aria-label="Search management products"
+              className="w-56 sm:w-64 !h-9 !py-0"
+              value={q}
+              onChange={(e) => {
+                setQ(e.target.value);
                 setPage(1);
               }}
-            >
-              {tab} ({statusCounts[tab]})
-            </button>
-          ))}
-        </div>
-        <div className="table-tools !mt-2">
-          <input
-            placeholder="Search products..."
-            aria-label="Search management products"
-            value={q}
-            onChange={(e) => {
-              setQ(e.target.value);
-              setPage(1);
-            }}
-          />
-          <Button size="sm" onClick={() => setAdding(true)}>
-            <Plus />
-            Add product
-          </Button>
+            />
+            {section !== "stock" && (
+              <Button className="h-9 shrink-0" onClick={() => setAdding(true)}>
+                <Plus />
+                Add product
+              </Button>
+            )}
+          </div>
         </div>
         <div className="table-wrap">
           <table className="data-table">

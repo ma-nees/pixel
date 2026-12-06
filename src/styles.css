@@ -3339,6 +3339,35 @@
     max-width: 100%;
   }
 }
+/* Mobile Account / Profile Experience */
+.mobile-account-page {
+  margin: 0 -14px;
+  padding: 10px 14px 96px;
+  min-height: calc(100dvh - 58px);
+  background: #f6f7f8;
+  overflow-x: hidden;
+}
+.mobile-account-card {
+  background: #ffffff;
+  border-radius: 20px;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+  overflow: hidden;
+}
+.mobile-account-enter {
+  animation: mobileAccountEnter 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes mobileAccountEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     scroll-behavior: auto !important;

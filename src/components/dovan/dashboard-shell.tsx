@@ -32,7 +32,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Brand, RoleSwitcher } from "./shared";
+import { Brand } from "./shared";
 import { adminSections, sellerSections, deliverySections, titleOf } from "@/lib/dovan/management";
 
 const sectionIcons: Record<string, typeof Package> = {
@@ -164,7 +164,6 @@ export function DashboardShell({
             </span>
           </div>
           <div className="flex items-center gap-5">
-            <RoleSwitcher />
             <Link href="/account/notifications" aria-label="Notifications">
               <Bell size={18} />
             </Link>

@@ -167,7 +167,7 @@ export function SellerDashboardView({ section }: { section: string }) {
         </>
       ) : section === "add-product" ? (
         <div className="data-panel max-w-3xl">
-          <ProductForm done={() => router.push("/seller/products")} />
+          <ProductForm done={() => router.push("/seller/overview")} />
         </div>
       ) : (
         <ProductManagement role="seller" section={section} />
