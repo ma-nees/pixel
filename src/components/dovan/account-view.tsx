@@ -14,13 +14,11 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
-  Download,
   Eye,
   EyeOff,
   Lock,
   MessageCircle,
   Pencil,
-  RotateCcw,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -28,7 +26,16 @@ import { Button } from "@/components/ui/button";
 import { AnimatePresence } from "framer-motion";
 import { ProductGrid, Empty, Modal, Status } from "@/components/dovan/shared";
 import { AddressModal } from "@/components/dovan/address-modal";
-import { LiveChatPanel, type ChatAttachment, type ChatMessage } from "@/components/dovan/live-chat-drawer";
+import {
+  LiveChatContent,
+  NewTicketContent,
+  OrderDetailContent,
+  RightSupportPanel,
+  getOrderStatusStyle,
+  type ChatAttachment,
+  type ChatMessage,
+  type TicketDraft,
+} from "@/components/dovan/live-chat-drawer";
 import { productImages } from "@/components/dovan/images";
 import { useDemo, type SavedAddress } from "@/lib/dovan/store";
 import { money, type DemoOrder } from "@/lib/dovan/catalog";
@@ -75,7 +82,8 @@ export function AccountView({ section }: { section: string }) {
   const [addressModalOpen, setAddressModalOpen] = useState(false);
   const [editingAddress, setEditingAddress] = useState<SavedAddress | null>(null);
   const [order, setOrder] = useState<DemoOrder | null>(null);
-  const [tab, setTab] = useState("All orders");
+  const [tab, setTab] = useState("All Orders");
+  const [visibleOrderCount, setVisibleOrderCount] = useState(8);
   const [notifications, setNotifications] = useState([
     {
       id: 1,
@@ -105,9 +113,15 @@ export function AccountView({ section }: { section: string }) {
       message: "Can I update my delivery time?",
     },
   ]);
-  const [ticketModal, setTicketModal] = useState(false);
   const [ticketDetail, setTicketDetail] = useState<(typeof tickets)[number] | null>(null);
-  const [liveChatOpen, setLiveChatOpen] = useState(false);
+  const [activeSupportPanel, setActiveSupportPanel] = useState<"chat" | "ticket" | "order" | null>(
+    null,
+  );
+  const [ticketDraft, setTicketDraft] = useState<TicketDraft>({
+    subject: "",
+    relatedOrder: "General question",
+    message: "",
+  });
   const [chatTyping, setChatTyping] = useState(false);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() => [
     {
@@ -179,7 +193,7 @@ export function AccountView({ section }: { section: string }) {
 
   return (
     <main className="container-dovan">
-      <div className={`support-split-shell ${liveChatOpen ? "is-chat-open" : ""}`}>
+      <div className={`support-split-shell ${activeSupportPanel ? "is-chat-open" : ""}`}>
         <div className="support-split-main">
           <div className="account-layout">
         <aside>
@@ -221,6 +235,16 @@ export function AccountView({ section }: { section: string }) {
                 Add New Address
               </Button>
             </div>
+          ) : section === "orders" ? (
+            <div className="flex flex-wrap items-baseline justify-between gap-2 pb-4">
+              <div>
+                <h1 className="page-title">My Orders</h1>
+                <p className="page-subtitle">Track and manage your purchases.</p>
+              </div>
+              <span className="text-xs font-medium text-muted-foreground">
+                {orders.length} {orders.length === 1 ? "order" : "orders"}
+              </span>
+            </div>
           ) : (
             <>
               <h1 className="page-title">
@@ -235,18 +259,31 @@ export function AccountView({ section }: { section: string }) {
           )}
 
           {section === "orders" && (
-            <div className="tabs !mt-0 !mb-5 shrink-0">
-              {["All orders", "Preparing", "Delivered"].map((t) => (
-                <button
-                  type="button"
-                  key={t}
-                  className={tab === t ? "active" : ""}
-                  onClick={() => setTab(t)}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
+            <nav
+              aria-label="Order status filters"
+              className="flex items-center gap-6 border-b border-border mb-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden shrink-0"
+            >
+              {["All Orders", "Processing", "Shipped", "Delivered", "Cancelled"].map((t) => {
+                const active = tab === t;
+                return (
+                  <button
+                    type="button"
+                    key={t}
+                    onClick={() => {
+                      setTab(t);
+                      setVisibleOrderCount(8);
+                    }}
+                    className={`pb-2.5 text-xs font-medium whitespace-nowrap border-b-2 -mb-px transition-colors cursor-pointer ${
+                      active
+                        ? "border-primary text-primary font-semibold"
+                        : "border-transparent text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {t}
+                  </button>
+                );
+              })}
+            </nav>
           )}
 
           <div className="account-scroll">
@@ -269,7 +306,7 @@ export function AccountView({ section }: { section: string }) {
                     </p>
                   </div>
                 </div>
-                <Button asChild variant="outline" size="sm" className="shrink-0">
+                <Button asChild size="sm" className="shrink-0">
                   <Link href="/account/settings">
                     <Pencil size={13} />
                     Edit profile
@@ -438,16 +475,18 @@ export function AccountView({ section }: { section: string }) {
 
                       <div className="address-entry-actions">
                         {!isDefault && (
-                          <button
+                          <Button
                             type="button"
-                            className="address-set-default"
+                            variant="outline"
+                            size="sm"
+                            className="h-8 px-3 text-xs border-primary/40 text-primary hover:bg-secondary hover:text-primary"
                             onClick={() => {
                               setAddresses([a, ...addresses.filter((x) => x.id !== a.id)]);
                               toast.success(`${a.label} set as default address`);
                             }}
                           >
                             Set as Default
-                          </button>
+                          </Button>
                         )}
                         <Button
                           variant="ghost"
@@ -515,218 +554,144 @@ export function AccountView({ section }: { section: string }) {
               />
             )
           ) : section === "orders" ? (
-            <div className={order ? "grid grid-cols-1 lg:grid-cols-12 gap-8 items-start" : ""}>
-              <div className={order ? "hidden lg:block lg:col-span-5" : ""}>
-                {orders
-                  .filter((o) => tab === "All orders" || o.status === tab)
-                  .map((o) => {
-                    const active = order?.id === o.id;
-                    return (
-                      <div
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => setOrder(active ? null : o)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            setOrder(active ? null : o);
-                          }
-                        }}
-                        className={`record-card cursor-pointer transition-colors ${
-                          active
-                            ? "border-primary bg-secondary/25"
-                            : "hover:border-foreground/30"
-                        }`}
-                        key={o.id}
-                      >
-                        <div className="flex justify-between items-center gap-3">
-                          <div>
-                            <strong className="text-sm font-bold text-foreground">{o.id}</strong>
-                            <p className="text-xs text-muted-foreground mt-1">
+            (() => {
+              const filteredOrders = orders.filter((o) => {
+                if (tab === "All Orders") return true;
+                const s = o.status.toLowerCase();
+                if (tab === "Processing") return s === "processing" || s === "preparing";
+                return s === tab.toLowerCase();
+              });
+              const visibleOrders = filteredOrders.slice(0, visibleOrderCount);
+
+              if (filteredOrders.length === 0) {
+                return (
+                  <Empty
+                    title="No matching orders"
+                    text="Orders matching this status will appear here."
+                    icon={ShoppingBag}
+                  />
+                );
+              }
+
+              return (
+                <div>
+                  <div className="divide-y divide-border border-b border-border">
+                    {visibleOrders.map((o) => {
+                      const active = activeSupportPanel === "order" && order?.id === o.id;
+                      const statusInfo = getOrderStatusStyle(o.status);
+                      const lowerStatus = o.status.toLowerCase();
+                      const canTrack = lowerStatus !== "delivered" && lowerStatus !== "cancelled";
+                      const resolvedItems = o.items
+                        .map((item) => {
+                          const p = products.find((prod) => prod.id === item.id);
+                          return p ? { product: p, quantity: item.quantity } : null;
+                        })
+                        .filter(Boolean) as { product: (typeof products)[number]; quantity: number }[];
+
+                      return (
+                        <div
+                          key={o.id}
+                          className={`grid grid-cols-1 md:grid-cols-12 gap-4 py-4 items-center transition-colors ${
+                            active ? "bg-secondary/25" : ""
+                          }`}
+                        >
+                          {/* Left: Order meta & status */}
+                          <div className="md:col-span-4 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2.5">
+                              <strong className="text-sm font-bold text-foreground">{o.id}</strong>
+                              <span
+                                className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${statusInfo.text}`}
+                              >
+                                <span className={`w-1.5 h-1.5 rounded-full ${statusInfo.dot}`} />
+                                {statusInfo.label}
+                              </span>
+                            </div>
+                            <p className="text-xs text-muted-foreground mt-1 truncate">
                               {o.date} · {o.items.length}{" "}
-                              {o.items.length === 1 ? "item" : "items"}
+                              {o.items.length === 1 ? "item" : "items"} · {o.payment}
                             </p>
                           </div>
-                          <Status value={o.status} />
-                        </div>
-                        <div className="flex gap-3 items-center mt-4">
-                          {o.items.slice(0, 3).map((item) => {
-                            const p = products.find((prod) => prod.id === item.id);
-                            return p ? (
-                              <img
-                                key={p.id}
-                                src={productImages[p.image]}
-                                alt={p.name}
-                                width={42}
-                                height={42}
-                                className="w-10 h-10 object-contain"
-                              />
-                            ) : null;
-                          })}
-                          <strong className="ml-auto text-sm font-bold text-foreground">
-                            {money(o.total)}
-                          </strong>
-                          {!order && (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-primary">
-                              View order <ArrowRight size={13} />
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-              </div>
 
-              {order && (
-                <div className="lg:col-span-7 lg:sticky lg:top-0 min-w-0 space-y-4 animate-in slide-in-from-right-4 fade-in duration-200">
-                  <div className="flex items-start justify-between gap-3 pb-3 border-b border-border">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <h3 className="text-lg sm:text-xl font-bold text-foreground">{order.id}</h3>
-                        <Status value={order.status} />
-                      </div>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        {order.date} · {order.items.length}{" "}
-                        {order.items.length === 1 ? "item" : "items"} · {order.payment}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      className="p-1.5 rounded-md text-muted-foreground hover:text-foreground cursor-pointer shrink-0"
-                      aria-label="Close order details"
-                      onClick={() => setOrder(null)}
-                    >
-                      <ArrowLeft size={16} />
-                    </button>
-                  </div>
+                          {/* Middle: Product thumbnails, names & quantities */}
+                          <div className="md:col-span-5 min-w-0 space-y-2">
+                            {resolvedItems.slice(0, 2).map(({ product: p, quantity }) => (
+                              <div key={p.id} className="flex items-center gap-2.5 min-w-0">
+                                <img
+                                  src={productImages[p.image]}
+                                  alt={p.name}
+                                  width={36}
+                                  height={36}
+                                  className="w-9 h-9 object-contain shrink-0"
+                                />
+                                <div className="min-w-0">
+                                  <p className="text-xs font-medium text-foreground truncate">
+                                    {p.name}
+                                  </p>
+                                  <p className="text-[11px] text-muted-foreground">
+                                    {p.unit} × {quantity}
+                                  </p>
+                                </div>
+                              </div>
+                            ))}
+                            {resolvedItems.length > 2 && (
+                              <p className="text-[11px] text-muted-foreground">
+                                +{resolvedItems.length - 2} more{" "}
+                                {resolvedItems.length - 2 === 1 ? "item" : "items"}
+                              </p>
+                            )}
+                          </div>
 
-                  <div className="flex items-center gap-2 text-xs">
-                    {["Confirmed", "Preparing", "Delivered"].map((step, i) => {
-                      const currentStep =
-                        order.status === "Delivered" ? 2 : order.status === "Preparing" ? 1 : 0;
-                      const done = i <= currentStep;
-                      return (
-                        <div key={step} className="flex items-center gap-2 flex-1 min-w-0">
-                          <span
-                            className={`h-2 w-2 rounded-full shrink-0 ${
-                              done ? "bg-primary" : "bg-border"
-                            }`}
-                          />
-                          <span
-                            className={`truncate ${
-                              done ? "font-semibold text-foreground" : "text-muted-foreground"
-                            }`}
-                          >
-                            {step}
-                          </span>
-                          {i < 2 && (
-                            <span
-                              className={`h-px flex-1 ${
-                                i < currentStep ? "bg-primary" : "bg-border"
-                              }`}
-                            />
-                          )}
+                          {/* Right: Total & actions */}
+                          <div className="md:col-span-3 flex flex-wrap md:flex-col md:items-end justify-between gap-2">
+                            <strong className="text-sm font-bold text-foreground">
+                              {money(o.total)}
+                            </strong>
+                            <div className="flex items-center gap-3 text-xs font-semibold">
+                              {canTrack && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOrder(o);
+                                    setActiveSupportPanel("order");
+                                  }}
+                                  className="text-foreground hover:text-primary transition-colors cursor-pointer"
+                                >
+                                  Track Order
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOrder(o);
+                                  setActiveSupportPanel("order");
+                                }}
+                                className="inline-flex items-center gap-1 text-primary hover:underline cursor-pointer"
+                              >
+                                View Details
+                                <ArrowRight size={12} />
+                              </button>
+                            </div>
+                          </div>
                         </div>
                       );
                     })}
                   </div>
 
-                  <div className="divide-y divide-border border-t border-border">
-                    {order.items.map((item) => {
-                      const p = products.find((x) => x.id === item.id);
-                      return p ? (
-                        <div key={item.id} className="flex gap-3 items-center py-2.5">
-                          <img
-                            src={productImages[p.image]}
-                            alt={p.name}
-                            width={44}
-                            height={44}
-                            className="w-11 h-11 object-contain rounded bg-muted p-1 shrink-0"
-                          />
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-semibold text-foreground truncate">
-                              {p.name}
-                            </p>
-                            <p className="text-xs text-muted-foreground mt-0.5">
-                              {p.unit} × {item.quantity}
-                            </p>
-                          </div>
-                          <strong className="text-sm font-semibold text-foreground shrink-0">
-                            {money(p.price * item.quantity)}
-                          </strong>
-                        </div>
-                      ) : null;
-                    })}
-                  </div>
-
-                  <dl className="space-y-2 pt-3 border-t border-border text-sm">
-                    <div className="flex flex-wrap justify-between gap-2 text-xs">
-                      <dt className="text-muted-foreground">Delivery address</dt>
-                      <dd className="font-medium text-foreground text-right">{order.address}</dd>
+                  {filteredOrders.length > visibleOrderCount && (
+                    <div className="pt-4 text-center">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setVisibleOrderCount((prev) => prev + 8)}
+                      >
+                        Load more orders
+                      </Button>
                     </div>
-                    <div className="flex flex-wrap justify-between gap-2 text-xs">
-                      <dt className="text-muted-foreground">Payment</dt>
-                      <dd className="font-medium text-foreground text-right">{order.payment}</dd>
-                    </div>
-                    <div className="flex justify-between gap-4 pt-2.5 border-t border-border font-bold text-base">
-                      <dt>Total</dt>
-                      <dd>{money(order.total)}</dd>
-                    </div>
-                  </dl>
-
-                  <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        order.items.forEach((item) => add(item.id, item.quantity));
-                        toast.success(`Added items from ${order.id} to your cart`);
-                      }}
-                    >
-                      <RotateCcw size={14} />
-                      Reorder items
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => {
-                        const lines = [
-                          `DOVAN RECEIPT — ${order.id}`,
-                          `Date: ${order.date}`,
-                          `Status: ${order.status}`,
-                          `Delivery: ${order.address}`,
-                          `Payment: ${order.payment}`,
-                          "",
-                          "Items:",
-                          ...order.items.map((item) => {
-                            const p = products.find((x) => x.id === item.id);
-                            return p
-                              ? `- ${p.name} (${p.unit}) x${item.quantity}: ${money(p.price * item.quantity)}`
-                              : `- ${item.id} x${item.quantity}`;
-                          }),
-                          "",
-                          `Total: ${money(order.total)}`,
-                        ];
-                        const blob = new Blob([lines.join("\n")], {
-                          type: "text/plain;charset=utf-8",
-                        });
-                        const url = URL.createObjectURL(blob);
-                        const a = document.createElement("a");
-                        a.href = url;
-                        a.download = `dovan-receipt-${order.id}.txt`;
-                        a.click();
-                        URL.revokeObjectURL(url);
-                        toast.success(`Receipt downloaded for ${order.id}`);
-                      }}
-                    >
-                      <Download size={14} />
-                      Download receipt
-                    </Button>
-                  </div>
+                  )}
                 </div>
-              )}
-            </div>
+              );
+            })()
           ) : section === "notifications" ? (
             <>
               <div className="flex justify-end mb-3">
@@ -787,14 +752,12 @@ export function AccountView({ section }: { section: string }) {
                   <Button
                     variant="outline"
                     className="shadow-none"
-                    onClick={() => {
-                      if (!liveChatOpen) setLiveChatOpen(true);
-                    }}
+                    onClick={() => setActiveSupportPanel("chat")}
                   >
                     <MessageCircle />
                     Live chat
                   </Button>
-                  <Button onClick={() => setTicketModal(true)}>
+                  <Button onClick={() => setActiveSupportPanel("ticket")}>
                     <Plus />
                     New ticket
                   </Button>
@@ -884,7 +847,7 @@ export function AccountView({ section }: { section: string }) {
                       ["Delivery city", location],
                     ].map(([label, value]) => (
                       <div key={label} className="flex justify-between gap-4 py-3.5">
-                        <dt className="text-muted-foreground font-medium">{label}</dt>
+                        <dt className="text-muted-foreground font-bold">{label}</dt>
                         <dd className="font-semibold text-foreground text-right">{value}</dd>
                       </div>
                     ))}
@@ -988,13 +951,13 @@ export function AccountView({ section }: { section: string }) {
                   {!editingPassword ? (
                     <dl className="divide-y divide-border border-y border-border text-sm">
                       <div className="flex justify-between gap-4 py-3.5">
-                        <dt className="text-muted-foreground font-medium">Password</dt>
+                        <dt className="text-muted-foreground font-bold">Password</dt>
                         <dd className="font-semibold text-foreground tracking-widest">
                           ••••••••••••
                         </dd>
                       </div>
                       <div className="flex justify-between gap-4 py-3.5">
-                        <dt className="text-muted-foreground font-medium">Last updated</dt>
+                        <dt className="text-muted-foreground font-bold">Last updated</dt>
                         <dd className="font-semibold text-foreground">{passwordUpdatedAt}</dd>
                       </div>
                     </dl>
@@ -1139,13 +1102,104 @@ export function AccountView({ section }: { section: string }) {
         </div>
 
         <AnimatePresence initial={false}>
-          {liveChatOpen && (
-            <LiveChatPanel
-              messages={chatMessages}
-              typing={chatTyping}
-              onClose={() => setLiveChatOpen(false)}
-              onSend={sendChatMessage}
-            />
+          {activeSupportPanel && (activeSupportPanel !== "order" || order) && (
+            <RightSupportPanel
+              ariaLabel={
+                activeSupportPanel === "chat"
+                  ? "Customer Support"
+                  : activeSupportPanel === "ticket"
+                    ? "Create Support Ticket"
+                    : "Order Details"
+              }
+              onClose={() => {
+                setActiveSupportPanel(null);
+                if (activeSupportPanel === "order") setOrder(null);
+              }}
+            >
+              {activeSupportPanel === "chat" ? (
+                <LiveChatContent
+                  messages={chatMessages}
+                  typing={chatTyping}
+                  onClose={() => setActiveSupportPanel(null)}
+                  onSend={sendChatMessage}
+                />
+              ) : activeSupportPanel === "ticket" ? (
+                <NewTicketContent
+                  draft={ticketDraft}
+                  orders={orders}
+                  onChangeDraft={setTicketDraft}
+                  onClose={() => setActiveSupportPanel(null)}
+                  onSubmitTicket={(submitted) => {
+                    setTickets((prev) => [
+                      {
+                        id: `TK-${103 + prev.length}`,
+                        subject: submitted.subject,
+                        status: "Open",
+                        date: new Date().toLocaleDateString("en-US", {
+                          month: "short",
+                          day: "numeric",
+                          year: "numeric",
+                        }),
+                        message:
+                          submitted.relatedOrder && submitted.relatedOrder !== "General question"
+                            ? `[Order ${submitted.relatedOrder}] ${submitted.message}`
+                            : submitted.message,
+                      },
+                      ...prev,
+                    ]);
+                    setTicketDraft({
+                      subject: "",
+                      relatedOrder: "General question",
+                      message: "",
+                    });
+                    setActiveSupportPanel(null);
+                    toast.success("Your support ticket has been created.");
+                  }}
+                />
+              ) : order ? (
+                <OrderDetailContent
+                  order={order}
+                  products={products}
+                  onClose={() => {
+                    setActiveSupportPanel(null);
+                    setOrder(null);
+                  }}
+                  onReorder={(targetOrder) => {
+                    targetOrder.items.forEach((item) => add(item.id, item.quantity));
+                    toast.success(`Added items from ${targetOrder.id} to your cart`);
+                  }}
+                  onDownloadReceipt={(targetOrder) => {
+                    const lines = [
+                      `DOVAN RECEIPT — ${targetOrder.id}`,
+                      `Date: ${targetOrder.date}`,
+                      `Status: ${targetOrder.status}`,
+                      `Delivery: ${targetOrder.address}`,
+                      `Payment: ${targetOrder.payment}`,
+                      "",
+                      "Items:",
+                      ...targetOrder.items.map((item) => {
+                        const p = products.find((x) => x.id === item.id);
+                        return p
+                          ? `- ${p.name} (${p.unit}) x${item.quantity}: ${money(p.price * item.quantity)}`
+                          : `- ${item.id} x${item.quantity}`;
+                      }),
+                      "",
+                      `Total: ${money(targetOrder.total)}`,
+                    ];
+                    const blob = new Blob([lines.join("\n")], {
+                      type: "text/plain;charset=utf-8",
+                    });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = `dovan-receipt-${targetOrder.id}.txt`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    toast.success(`Receipt downloaded for ${targetOrder.id}`);
+                  }}
+                />
+              ) : null}
+            </RightSupportPanel>
           )}
         </AnimatePresence>
       </div>
@@ -1173,58 +1227,6 @@ export function AccountView({ section }: { section: string }) {
             setEditingAddress(null);
           }}
         />
-      )}
-
-      {ticketModal && (
-        <Modal title="How can we help?" close={() => setTicketModal(false)}>
-          <form
-            className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const d = new FormData(e.currentTarget);
-              setTickets([
-                {
-                  id: `TK-${103 + tickets.length}`,
-                  subject: String(d.get("subject")),
-                  status: "Open",
-                  date: "Nov 28, 2026",
-                  message: String(d.get("message")),
-                },
-                ...tickets,
-              ]);
-              setTicketModal(false);
-              toast.success("Your support ticket has been created.");
-            }}
-          >
-            <label className="form-field">
-              Subject
-              <input name="subject" required minLength={5} placeholder="A short description" />
-            </label>
-            <label className="form-field">
-              Related order (optional)
-              <select>
-                <option>General question</option>
-                {orders.map((o) => (
-                  <option key={o.id}>{o.id}</option>
-                ))}
-              </select>
-            </label>
-            <label className="form-field">
-              Message
-              <textarea
-                name="message"
-                required
-                minLength={10}
-                rows={4}
-                placeholder="Tell us a little more..."
-              />
-            </label>
-            <Button type="submit" className="w-full">
-              Send message
-              <ArrowRight />
-            </Button>
-          </form>
-        </Modal>
       )}
 
       {ticketDetail && (

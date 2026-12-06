@@ -15,8 +15,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/dovan/shared";
 import {
-  getDistrictsByMunicipality,
-  getMunicipalitiesByProvince,
+  getDistrictsByProvince,
+  getMunicipalitiesByDistrict,
   getProvinces,
   getTolesByLocation,
   matchReverseGeocodeToNepal,
@@ -357,46 +357,47 @@ export function AddressModal({
   const [errors, setErrors] = useState<FormErrors>({});
 
   const provinces = useMemo(() => getProvinces(), []);
-  const municipalities = useMemo(() => getMunicipalitiesByProvince(province), [province]);
-  const districts = useMemo(
-    () => getDistrictsByMunicipality(province, municipality),
-    [province, municipality],
-  );
+  const districts = useMemo(() => getDistrictsByProvince(province), [province]);
+  const municipalities = useMemo(() => getMunicipalitiesByDistrict(district), [district]);
   const toles = useMemo(
-    () => getTolesByLocation(province, municipality, district),
-    [province, municipality, district],
+    () => getTolesByLocation(province, district, municipality),
+    [province, district, municipality],
   );
 
   const handleProvinceChange = (nextProvince: string) => {
     setProvince(nextProvince);
-    setMunicipality("");
     setDistrict("");
+    setMunicipality("");
     setTole("");
     setErrors((prev) => ({
       ...prev,
       province: undefined,
-      municipality: undefined,
       district: undefined,
-      tole: undefined,
-    }));
-  };
-
-  const handleMunicipalityChange = (nextMunicipality: string) => {
-    setMunicipality(nextMunicipality);
-    const nextDistricts = getDistrictsByMunicipality(province, nextMunicipality);
-    setDistrict(nextDistricts.length === 1 ? (nextDistricts[0] ?? "") : "");
-    setTole("");
-    setErrors((prev) => ({
-      ...prev,
       municipality: undefined,
-      district: undefined,
       tole: undefined,
     }));
   };
 
   const handleDistrictChange = (nextDistrict: string) => {
     setDistrict(nextDistrict);
-    setErrors((prev) => ({ ...prev, district: undefined }));
+    setMunicipality("");
+    setTole("");
+    setErrors((prev) => ({
+      ...prev,
+      district: undefined,
+      municipality: undefined,
+      tole: undefined,
+    }));
+  };
+
+  const handleMunicipalityChange = (nextMunicipality: string) => {
+    setMunicipality(nextMunicipality);
+    setTole("");
+    setErrors((prev) => ({
+      ...prev,
+      municipality: undefined,
+      tole: undefined,
+    }));
   };
 
   const handleDetectLocation = () => {
@@ -665,34 +666,34 @@ export function AddressModal({
               error={errors.province}
             />
 
-            {/* 6. Municipality / Rural Municipality */}
-            <SearchableSelect
-              label="Municipality / Rural Municipality"
-              placeholder={province ? "Select municipality or rural municipality" : "Select province first"}
-              searchPlaceholder="Search municipality or rural municipality..."
-              options={municipalities}
-              value={municipality}
-              onChange={handleMunicipalityChange}
-              disabled={!province}
-              loading={detectingGps}
-              required
-              error={errors.municipality}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {/* 7. District */}
+            {/* 6. District */}
             <SearchableSelect
               label="District"
-              placeholder={municipality ? "Select district" : "Select municipality first"}
+              placeholder={province ? "Select district" : "Select province first"}
               searchPlaceholder="Search district..."
               options={districts}
               value={district}
               onChange={handleDistrictChange}
-              disabled={!municipality}
+              disabled={!province}
               loading={detectingGps}
               required
               error={errors.district}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* 7. Municipality / Rural Municipality */}
+            <SearchableSelect
+              label="Municipality / Rural Municipality"
+              placeholder={district ? "Select municipality or rural municipality" : "Select district first"}
+              searchPlaceholder="Search municipality or rural municipality..."
+              options={municipalities}
+              value={municipality}
+              onChange={handleMunicipalityChange}
+              disabled={!district}
+              loading={detectingGps}
+              required
+              error={errors.municipality}
             />
 
             {/* 8. Tole / Area */}

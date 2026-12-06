@@ -13,7 +13,6 @@ import {
   Heart,
   Home,
   Layers,
-  LogIn,
   LogOut,
   MapPin,
   Menu,
@@ -138,6 +137,7 @@ export function Modal({
 
 export function Header() {
   const { cart, products, profile, add, isLoggedIn, setIsLoggedIn } = useDemo();
+  const pathname = usePathname();
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -307,38 +307,27 @@ export function Header() {
               </span>
             </button>
             <div className="relative">
-              <button
-                type="button"
-                className="header-action account cursor-pointer"
-                aria-label="My account"
-                onClick={() => {
-                  setAccountOpen(!accountOpen);
-                  setNotificationsOpen(false);
-                }}
-              >
-                <UserRound size={21} />
-                <span className="label text-left">
-                  {isLoggedIn ? (
-                    <>
+              {isLoggedIn ? (
+                <>
+                  <button
+                    type="button"
+                    className="header-action account cursor-pointer"
+                    aria-label="My account"
+                    onClick={() => {
+                      setAccountOpen(!accountOpen);
+                      setNotificationsOpen(false);
+                    }}
+                  >
+                    <UserRound size={21} />
+                    <span className="label text-left">
                       <span className="block text-[10px] font-normal text-muted-foreground">
                         Hello, {profile.name.split(" ")[0] || "there"}
                       </span>
                       <span className="text-xs font-medium">My account</span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="block text-[10px] font-normal text-muted-foreground">
-                        Welcome
-                      </span>
-                      <span className="text-xs font-medium">Sign in</span>
-                    </>
-                  )}
-                </span>
-              </button>
-              {accountOpen && (
-                <div className="absolute right-0 top-10 z-50 w-44 border border-border bg-card p-2 rounded-md shadow-sm">
-                  {isLoggedIn ? (
-                    <>
+                    </span>
+                  </button>
+                  {accountOpen && (
+                    <div className="absolute right-0 top-10 z-50 w-44 border border-border bg-card p-2 rounded-md shadow-sm">
                       <Link
                         href="/account/profile"
                         className="block p-2 text-xs rounded hover:bg-muted"
@@ -368,27 +357,35 @@ export function Header() {
                           setIsLoggedIn(false);
                           setAccountOpen(false);
                           toast.success("You have been logged out");
+                          if (pathname?.startsWith("/account")) {
+                            router.push("/login");
+                          }
                         }}
                       >
                         <LogOut size={14} />
                         Log out
                       </button>
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      className="w-full text-left flex items-center gap-2 p-2 text-xs font-medium text-primary rounded hover:bg-muted cursor-pointer"
-                      onClick={() => {
-                        setIsLoggedIn(true);
-                        setAccountOpen(false);
-                        toast.success(`Welcome back, ${profile.name.split(" ")[0] || "there"}`);
-                      }}
-                    >
-                      <LogIn size={14} />
-                      Sign in
-                    </button>
+                    </div>
                   )}
-                </div>
+                </>
+              ) : (
+                <Link
+                  href="/login"
+                  className="header-action account"
+                  aria-label="Sign in"
+                  onClick={() => {
+                    setAccountOpen(false);
+                    setNotificationsOpen(false);
+                  }}
+                >
+                  <UserRound size={21} />
+                  <span className="label text-left">
+                    <span className="block text-[10px] font-normal text-muted-foreground">
+                      Welcome
+                    </span>
+                    <span className="text-xs font-medium">Sign in</span>
+                  </span>
+                </Link>
               )}
             </div>
           </div>
@@ -501,8 +498,10 @@ export function Header() {
 
 export function Footer() {
   const [email, setEmail] = useState("");
+  const pathname = usePathname() ?? "/";
+  const isLogin = pathname === "/login";
   return (
-    <footer className="footer">
+    <footer className={`footer ${isLogin ? "footer-compact" : ""}`.trim()}>
       <div className="container-dovan">
         <div className="footer-grid">
           <div>
