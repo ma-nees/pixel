@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  ArrowLeft,
   ArrowRight,
   Bell,
   Check,
@@ -138,9 +137,31 @@ export function Modal({
 export function Header() {
   const { cart, products, profile, add } = useDemo();
   const [search, setSearch] = useState("");
-  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchToggleRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!searchOpen) return;
+    const focusTimer = window.setTimeout(() => {
+      searchInputRef.current?.focus();
+    }, 60);
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setSearchOpen(false);
+        searchToggleRef.current?.focus();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [searchOpen]);
   const [unreadNotifications, setUnreadNotifications] = useState([
     {
       id: 1,
@@ -163,79 +184,51 @@ export function Header() {
   return (
     <>
       <header className="site-header">
-        <div className="container-dovan header-main">
-          {mobileSearchOpen ? (
-            <form
-              className="flex md:hidden items-center gap-2 w-full"
-              onSubmit={(e) => {
-                e.preventDefault();
-                setMobileSearchOpen(false);
-                router.push(shopHref({ q: search }));
-              }}
-            >
-              <button
-                type="button"
-                className="p-2 -ml-1 text-foreground cursor-pointer shrink-0"
-                aria-label="Close search"
-                onClick={() => setMobileSearchOpen(false)}
-              >
-                <ArrowLeft size={19} />
-              </button>
-              <input
-                autoFocus
-                aria-label="Search products"
-                placeholder="Search groceries..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="flex-1 !py-2 text-sm"
-              />
-              {search && (
-                <button
-                  type="button"
-                  className="p-2 text-muted-foreground cursor-pointer shrink-0"
-                  aria-label="Clear search"
-                  onClick={() => setSearch("")}
-                >
-                  <X size={16} />
-                </button>
-              )}
-              <Button type="submit" size="sm" className="shrink-0">
-                Search
-              </Button>
-            </form>
-          ) : (
-            <>
-              <Brand />
+        <div className={`container-dovan header-main ${searchOpen ? "is-search-open" : ""}`}>
+          <Brand />
+          <div className="header-right">
+            <div className={`search-expand ${searchOpen ? "is-open" : ""}`}>
               <form
-                className="searchbox"
+                className="search-expand-form"
                 onSubmit={(e) => {
                   e.preventDefault();
+                  if (!searchOpen) {
+                    setSearchOpen(true);
+                    return;
+                  }
                   router.push(shopHref({ q: search }));
                 }}
               >
-                <button type="submit" className="searchbox-icon" aria-label="Submit search">
-                  <Search size={15} />
-                </button>
-                <input
-                  aria-label="Search products"
-                  placeholder="Search groceries..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </form>
-              <div className="header-actions">
+                <div className="search-expand-field" aria-hidden={!searchOpen}>
+                  <Search size={15} className="search-expand-lead-icon" aria-hidden="true" />
+                  <input
+                    ref={searchInputRef}
+                    type="search"
+                    aria-label="Search products"
+                    placeholder="Search groceries..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    tabIndex={searchOpen ? 0 : -1}
+                    disabled={!searchOpen}
+                  />
+                </div>
                 <button
+                  ref={searchToggleRef}
                   type="button"
-                  className="header-action md:hidden cursor-pointer"
-                  aria-label="Search products"
+                  className="header-action search-toggle-btn cursor-pointer"
+                  aria-label={searchOpen ? "Close search" : "Search products"}
+                  aria-expanded={searchOpen}
                   onClick={() => {
                     setNotificationsOpen(false);
                     setAccountOpen(false);
-                    setMobileSearchOpen(true);
+                    setSearchOpen((prev) => !prev);
                   }}
                 >
-                  <Search size={21} />
+                  {searchOpen ? <X size={18} /> : <Search size={20} />}
                 </button>
+              </form>
+            </div>
+            <div className="header-actions">
             <div className="relative">
               <button
                 type="button"
@@ -356,18 +349,10 @@ export function Header() {
               )}
             </div>
           </div>
-            </>
-          )}
+          </div>
         </div>
       </header>
       <div className="site-header-spacer" aria-hidden="true" />
-      {mobileSearchOpen && (
-        <div
-          className="fixed inset-0 top-[60px] z-30 bg-foreground/25 backdrop-blur-[1px] md:hidden"
-          onClick={() => setMobileSearchOpen(false)}
-          aria-hidden="true"
-        />
-      )}
       <Sheet open={cartOpen} onOpenChange={setCartOpen}>
         <SheetContent side="right" className="flex flex-col w-full sm:max-w-md p-0 gap-0">
           <SheetHeader className="px-6 py-5 border-b border-border text-left">
