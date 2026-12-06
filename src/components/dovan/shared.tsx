@@ -648,20 +648,24 @@ export function SectionHeading({
   subtitle,
   search = {},
   className = "",
+  viewAllLabel = "View all",
+  headingId,
 }: {
   title: string;
   subtitle?: string;
   search?: ShopSearch;
   className?: string;
+  viewAllLabel?: string;
+  headingId?: string;
 }) {
   return (
     <div className={`section-heading flex-1 ${className}`.trim()}>
       <div>
-        <h2>{title}</h2>
+        <h2 id={headingId}>{title}</h2>
         {subtitle && <p>{subtitle}</p>}
       </div>
       <Link href={shopHref(search)} className="view-all">
-        View all
+        {viewAllLabel}
         <ArrowRight size={14} />
       </Link>
     </div>

@@ -27,23 +27,30 @@ export function HomeView() {
     <>
       <HeroCarousel slides={activeSlides.slice(0, 1)} />
       <main className="container-dovan">
-        <section className="category-section">
-          <SectionHeading title="Shop by category" />
+        <section className="category-section" aria-labelledby="shop-by-categories-heading">
+          <SectionHeading
+            title="Shop by Categories"
+            viewAllLabel="View All"
+            headingId="shop-by-categories-heading"
+          />
           <div className="categories-grid categories-scroll">
             {categories.map((cat) => {
               const pic = categoryPictures[cat] ?? "broccoli";
               return (
                 <Link className="category-tile" key={cat} href={shopHref({ category: cat })}>
                   <div className="category-image">
-                    <img
-                      src={productImages[pic]}
-                      alt={cat}
-                      loading="lazy"
-                      width={90}
-                      height={90}
-                    />
+                    <div className="category-image-inner">
+                      <img
+                        src={productImages[pic]}
+                        alt={cat}
+                        loading="lazy"
+                        decoding="async"
+                        width={200}
+                        height={200}
+                      />
+                    </div>
                   </div>
-                  {cat}
+                  <span className="category-label">{cat}</span>
                 </Link>
               );
             })}
